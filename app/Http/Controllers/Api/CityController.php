@@ -22,7 +22,9 @@ class CityController extends Controller
 
     public function store(CityRequest $request)
     {
-        return new CityResource(City::create($request->validated()));
+        return (new CityResource(City::create($request->validated())))
+            ->response()
+            ->setStatusCode(201);
     }
 
     public function show(City $city)
@@ -44,5 +46,28 @@ class CityController extends Controller
         $city->delete();
 
         return response()->noContent();
+    }
+
+    public function restore(int $id)
+    {
+        $city = City::onlyTrashed()->find($id);
+
+        if (! $city) {
+            return response()->json([
+                'message' => 'Data not found.',
+            ], 404);
+        }
+
+        $province = Province::withTrashed()->find($city->province_id);
+
+        if (! $province || $province->trashed()) {
+            return response()->json([
+                'message' => 'Province is deleted.',
+            ], 409);
+        }
+
+        $city->restore();
+
+        return new CityResource($city->fresh());
     }
 }

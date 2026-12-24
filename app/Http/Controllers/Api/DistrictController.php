@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DistrictRequest;
 use App\Http\Resources\DistrictResource;
-use App\Models\District;
 use App\Models\City;
+use App\Models\District;
 
 class DistrictController extends Controller
 {
@@ -22,7 +22,9 @@ class DistrictController extends Controller
 
     public function store(DistrictRequest $request)
     {
-        return new DistrictResource(District::create($request->validated()));
+        return (new DistrictResource(District::create($request->validated())))
+            ->response()
+            ->setStatusCode(201);
     }
 
     public function show(District $district)
@@ -42,5 +44,28 @@ class DistrictController extends Controller
         $district->delete();
 
         return response()->noContent();
+    }
+
+    public function restore(int $id)
+    {
+        $district = District::onlyTrashed()->find($id);
+
+        if (! $district) {
+            return response()->json([
+                'message' => 'Data not found.',
+            ], 404);
+        }
+
+        $city = City::withTrashed()->find($district->city_id);
+
+        if (! $city || $city->trashed()) {
+            return response()->json([
+                'message' => 'City is deleted.',
+            ], 409);
+        }
+
+        $district->restore();
+
+        return new DistrictResource($district->fresh());
     }
 }
